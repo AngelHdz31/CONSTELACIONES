@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mi estrella</title>
+<meta name="claude:search" content="Web móvil para ponerle un nombre personal a estrellas reales y encontrarlas en el cielo apuntando el celular. Muestra un mapa del cielo nocturno con la cámara de fondo y una flecha que guía hasta la estrella elegida. Parecida a las apps de nombrar o regalar una estrella, con certificado y lista de estrellas guardadas.">
+<meta name="theme-color" content="#060a1c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#060a1c;--panel:rgba(12,17,42,.93);--ink:#eef0fa;--dim:#a3a9c9;--line:rgba(255,255,255,.12);--rose:#ff7eb0;--sky:#8fb4ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#cam,#sky{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;display:none}
+#sky{touch-action:none}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 16px;background:rgba(255,255,255,.1)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.main{background:var(--rose);color:#2a0716;font-weight:600}
+.ghost{background:transparent;border:1px solid var(--line)}
+header{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;display:flex;align-items:center;gap:12px;background:linear-gradient(#060a1cee,#060a1c00)}
+header h1{margin:0;font:600 italic 34px/1.05 "Cormorant Garamond",serif;flex:1}
+header small{display:block;font:13px Outfit,sans-serif;color:var(--dim);font-style:normal}
+.icon{width:44px;height:44px;padding:0;display:grid;place-items:center}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:64vh;overflow:auto;background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);border-top:1px solid var(--line)}
+.sheet h2{margin:0 0 6px;font:600 italic 30px/1.1 "Cormorant Garamond",serif}
+.wrap{max-width:640px;margin:0 auto}
+.hid{display:none!important}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>button{flex:1}
+p{margin:6px 0 12px}
+.dim{color:var(--dim);font-size:14px}
+.list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.list li button{width:100%;text-align:left;display:flex;gap:12px;align-items:center;padding:12px 14px;background:rgba(255,255,255,.06)}
+.list b{display:block;font-weight:600}
+.list span{display:block;color:var(--dim);font-size:14px}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px #fff8}
+.dot.mine{background:var(--rose);box-shadow:0 0 12px 3px #ff7eb099}
+.dot.off{opacity:.35;box-shadow:none}
+label{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
+input[type=text],input[type=search],input[type=number],input[type=date],textarea{width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+textarea{min-height:84px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--rose)}
+.chips{display:flex;gap:8px;margin:10px 0}
+.chips button{min-height:36px;padding:6px 14px;font-size:14px}
+.chips .on{background:var(--ink);color:var(--bg)}
+.cert{text-align:center;padding:8px 4px 4px}
+.cert .nm{font:600 italic clamp(40px,11vw,56px)/1.05 "Cormorant Garamond",serif;color:#fff;text-shadow:0 0 24px #ff7eb088;margin:6px 0 4px}
+.cert .msg{font:500 italic 21px/1.35 "Cormorant Garamond",serif;margin:14px auto;max-width:30em}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0;text-align:left}
+.facts div{background:rgba(255,255,255,.06);border-radius:12px;padding:8px 12px;font-size:14px}
+.facts b{display:block;font-weight:500;color:var(--dim);font-size:13px}
+#hunt{position:fixed;inset:0;pointer-events:none}
+#hunt>*{pointer-events:auto}
+#hInfo{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 16px;background:linear-gradient(#060a1cf0,#060a1c00);text-align:center}
+#hName{font:600 italic 32px/1.05 "Cormorant Garamond",serif}
+#hTip{font-size:18px;font-weight:500;margin-top:6px}
+#hSub{font-size:14px;color:var(--dim)}
+#hBar{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(#060a1c00,#060a1cf0)}
+#hClose{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:10px}
+#found{color:var(--rose)}
+.note{font-size:13px;color:var(--dim);text-align:center;margin:8px 0 0}
+#dlg{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:20px}
+#dlg>div{background:#141a3a;border-radius:18px;padding:20px;max-width:360px;width:100%}
+#copyBox{width:100%;font-size:13px;min-height:70px;margin-top:8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="sky"></canvas>
+
+<header id="top">
+  <div style="flex:1"><h1>Mi estrella</h1><small id="where">Calculando ubicación…</small></div>
+  <button class="icon" id="bSet" aria-label="Ajustes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<section class="sheet" id="sHome"><div class="wrap">
+  <div id="gift" class="hid">
+    <h2>Te regalaron estrellas</h2>
+    <p id="giftTxt"></p>
+    <div class="row"><button class="main" id="bGiftOk">Guardarlas</button><button class="ghost" id="bGiftNo">Ahora no</button></div>
+  </div>
+  <h2>Mis estrellas</h2>
+  <p class="dim" id="homeIntro">Elige una estrella real, ponle el nombre de alguien especial y encuéntrala apuntando el celular al cielo.</p>
+  <ul class="list" id="myList"></ul>
+  <div class="row"><button class="main" id="bAdd">Nombrar una estrella</button></div>
+  <p class="note">Puedes mover el mapa con el dedo. Es un nombre simbólico y personal: ningún sitio puede registrar oficialmente el nombre de una estrella.</p>
+</div></section>
+
+<section class="sheet hid" id="sPick"><div class="wrap">
+  <h2>Elige una estrella</h2>
+  <p class="dim">Todas son estrellas reales que se ven a simple vista. Arriba están las que se verán mejor esta noche desde tu ubicación.</p>
+  <input type="search" id="q" placeholder="Buscar por nombre o constelación">
+  <div class="chips"><button id="cTonight" class="on">Visibles esta noche</button><button id="cAll">Todas</button></div>
+  <ul class="list" id="pickList"></ul>
+  <div class="row"><button class="ghost" id="bPickBack">Volver</button></div>
+</div></section>
+
+<section class="sheet hid" id="sForm"><div class="wrap">
+  <h2 id="formTitle">Ponle nombre</h2>
+  <p class="dim" id="formStar"></p>
+  <label for="fName">Nombre de la estrella</label>
+  <input type="text" id="fName" maxlength="40" placeholder="Por ejemplo: Mariana">
+  <label for="fMsg">Dedicatoria (opcional)</label>
+  <textarea id="fMsg" maxlength="280" placeholder="Para que cada vez que mires al cielo…"></textarea>
+  <label for="fDate">Fecha especial (opcional)</label>
+  <input type="date" id="fDate">
+  <div class="row" style="margin-top:16px"><button class="ghost" id="bFormBack">Volver</button><button class="main" id="bSave">Guardar estrella</button></div>
+</div></section>
+
+<section class="sheet hid" id="sCert"><div class="wrap cert">
+  <div class="dim">Estrella nombrada</div>
+  <div class="nm" id="cName"></div>
+  <div class="dim" id="cReal"></div>
+  <div class="msg" id="cMsg"></div>
+  <div class="facts" id="cFacts"></div>
+  <div class="row"><button class="main" id="bFind">Buscar en el cielo</button></div>
+  <div class="row" style="margin-top:10px"><button class="ghost" id="bShare">Compartir</button><button class="ghost" id="bEdit">Editar</button><button class="ghost" id="bDel">Borrar</button></div>
+  <div class="row" style="margin-top:10px"><button class="ghost" id="bCertBack">Volver a mis estrellas</button></div>
+</div></section>
+
+<section class="sheet hid" id="sSet"><div class="wrap">
+  <h2>Ajustes</h2>
+  <label>Ubicación</label>
+  <p id="setLoc" class="dim"></p>
+  <div class="row"><button class="ghost" id="bGps">Usar mi GPS</button><button class="ghost" id="bCvca">Usar Cuernavaca</button></div>
+  <div class="row" style="margin-top:8px">
+    <div style="flex:1"><label for="lat">Latitud</label><input type="number" id="lat" step="0.0001"></div>
+    <div style="flex:1"><label for="lon">Longitud</label><input type="number" id="lon" step="0.0001"></div>
+  </div>
+  <label for="cal">Ajuste de brújula: <span id="calV">0°</span></label>
+  <input type="range" id="cal" min="-40" max="40" step="1" value="0">
+  <p class="dim">Si al buscar una estrella muy brillante (como la Luna o Sirio) la marca queda corrida a un lado, mueve este control hasta que coincida.</p>
+  <label for="fov">Zoom de la vista: <span id="fovV"></span></label>
+  <input type="range" id="fov" min="35" max="100" step="1" value="62">
+  <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" id="lines" checked style="width:22px;height:22px;accent-color:var(--rose)"> Mostrar figuras de constelaciones</label>
+  <div class="row" style="margin-top:14px"><button class="main" id="bSetOk">Listo</button></div>
+</div></section>
+
+<div id="hunt" class="hid">
+  <div id="hInfo"><div id="hName"></div><div id="hTip"></div><div id="hSub"></div></div>
+  <button class="icon" id="hClose" aria-label="Cerrar">✕</button>
+  <div id="hBar"><div class="wrap">
+    <div class="row" id="hStartRow"><button class="main" id="bSensors">Activar brújula y cámara</button></div>
+    <p class="note" id="hNote">Sostén el celular en vertical, con la pantalla hacia ti, y sigue la flecha.</p>
+  </div></div>
+</div>
+
+<div id="dlg" class="hid"><div>
+  <p id="dlgTxt"></p>
+  <textarea id="copyBox" class="hid" readonly></textarea>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="dlgNo">Cancelar</button><button class="main" id="dlgOk">Aceptar</button></div>
+</div></div>
+
+<script>
+{
+// ---------- Catálogo: nombre | constelación | AR (h m s, J2000) | Dec (° ′ ″) | magnitud ----------
+const RAW=`Sirio|Can Mayor|6 45 09|-16 42 58|-1.46
+Canopo|Quilla|6 23 57|-52 41 44|-0.74
+Rigil Kentaurus|Centauro|14 39 36|-60 50 02|-0.27
+Arturo|Boyero|14 15 40|19 10 57|-0.05
+Vega|Lira|18 36 56|38 47 01|0.03
+Capella|Auriga|5 16 41|45 59 53|0.08
+Rigel|Orión|5 14 32|-8 12 06|0.13
+Proción|Can Menor|7 39 18|5 13 30|0.34
+Achernar|Erídano|1 37 43|-57 14 12|0.46
+Betelgeuse|Orión|5 55 10|7 24 25|0.5
+Hadar|Centauro|14 03 49|-60 22 23|0.61
+Altair|Águila|19 50 47|8 52 06|0.76
+Ácrux|Cruz del Sur|12 26 36|-63 05 57|0.76
+Aldebarán|Tauro|4 35 55|16 30 33|0.86
+Antares|Escorpión|16 29 24|-26 25 55|0.96
+Espiga|Virgo|13 25 12|-11 09 41|0.97
+Pólux|Géminis|7 45 19|28 01 34|1.14
+Fomalhaut|Pez Austral|22 57 39|-29 37 20|1.16
+Deneb|Cisne|20 41 26|45 16 49|1.25
+Mimosa|Cruz del Sur|12 47 43|-59 41 19|1.25
+Régulo|Leo|10 08 22|11 58 02|1.4
+Adhara|Can Mayor|6 58 38|-28 58 20|1.5
+Cástor|Géminis|7 34 36|31 53 18|1.58
+Shaula|Escorpión|17 33 36|-37 06 14|1.62
+Gacrux|Cruz del Sur|12 31 10|-57 06 48|1.63
+Bellatrix|Orión|5 25 08|6 20 59|1.64
+Elnath|Tauro|5 26 18|28 36 27|1.65
+Alnilam|Orión|5 36 13|-1 12 07|1.69
+Alnair|Grulla|22 08 14|-46 57 40|1.73
+Alnitak|Orión|5 40 46|-1 56 34|1.77
+Alioth|Osa Mayor|12 54 02|55 57 35|1.77
+Dubhe|Osa Mayor|11 03 44|61 45 03|1.79
+Mirfak|Perseo|3 24 19|49 51 40|1.79
+Regor|Velas|8 09 32|-47 20 12|1.83
+Wezen|Can Mayor|7 08 23|-26 23 36|1.84
+Kaus Australis|Sagitario|18 24 10|-34 23 05|1.85
+Avior|Quilla|8 22 31|-59 30 34|1.86
+Alkaid|Osa Mayor|13 47 32|49 18 48|1.86
+Sargas|Escorpión|17 37 19|-42 59 52|1.87
+Menkalinan|Auriga|5 59 32|44 56 51|1.9
+Alhena|Géminis|6 37 43|16 23 57|1.92
+Peacock|Pavo|20 25 39|-56 44 06|1.94
+Alsephina|Velas|8 44 42|-54 42 30|1.95
+Mirzam|Can Mayor|6 22 42|-17 57 21|1.98
+Alphard|Hidra|9 27 35|-8 39 31|1.98
+Estrella Polar|Osa Menor|2 31 49|89 15 51|1.98
+Hamal|Aries|2 07 10|23 27 45|2
+Diphda|Ballena|0 43 35|-17 59 12|2.04
+Nunki|Sagitario|18 55 16|-26 17 48|2.05
+Mirach|Andrómeda|1 09 44|35 37 14|2.05
+Menkent|Centauro|14 06 41|-36 22 12|2.06
+Alpheratz|Andrómeda|0 08 23|29 05 26|2.06
+Kochab|Osa Menor|14 50 42|74 09 20|2.08
+Rasalhague|Ofiuco|17 34 56|12 33 36|2.08
+Algieba|Leo|10 19 58|19 50 29|2.08
+Saiph|Orión|5 47 45|-9 40 11|2.09
+Algol|Perseo|3 08 10|40 57 20|2.1
+Almach|Andrómeda|2 03 54|42 19 47|2.1
+Denébola|Leo|11 49 04|14 34 19|2.13
+Navi|Casiopea|0 56 42|60 43 00|2.15
+Suhail|Velas|9 08 00|-43 25 57|2.21
+Aspidiske|Quilla|9 17 05|-59 16 31|2.21
+Mizar|Osa Mayor|13 23 56|54 55 31|2.23
+Sadr|Cisne|20 22 14|40 15 24|2.23
+Alphecca|Corona Boreal|15 34 41|26 42 53|2.23
+Mintaka|Orión|5 32 00|-0 17 57|2.23
+Schedar|Casiopea|0 40 30|56 32 14|2.24
+Eltanin|Dragón|17 56 36|51 29 20|2.24
+Naos|Popa|8 03 35|-40 00 12|2.25
+Caph|Casiopea|0 09 11|59 08 59|2.28
+Dschubba|Escorpión|16 00 20|-22 37 18|2.29
+Merak|Osa Mayor|11 01 50|56 22 57|2.37
+Izar|Boyero|14 44 59|27 04 27|2.37
+Enif|Pegaso|21 44 11|9 52 30|2.39
+Ankaa|Fénix|0 26 17|-42 18 22|2.4
+Scheat|Pegaso|23 03 46|28 04 58|2.42
+Sabik|Ofiuco|17 10 23|-15 43 29|2.43
+Phecda|Osa Mayor|11 53 50|53 41 41|2.44
+Alderamin|Cefeo|21 18 35|62 35 08|2.45
+Markab|Pegaso|23 04 46|15 12 19|2.48
+Aljanah|Cisne|20 46 13|33 58 13|2.48
+Menkar|Ballena|3 02 17|4 05 23|2.54
+Zosma|Leo|11 14 06|20 31 25|2.56
+Gienah|Cuervo|12 15 48|-17 32 31|2.59
+Unukalhai|Serpiente|15 44 16|6 25 32|2.63
+Ruchbah|Casiopea|1 25 49|60 14 07|2.68
+Muphrid|Boyero|13 54 41|18 23 52|2.68
+Tarazed|Águila|19 46 15|10 36 48|2.72
+Zubenelgenubi|Libra|14 50 53|-16 02 30|2.75
+Algenib|Pegaso|0 13 14|15 11 01|2.83
+Vindemiatrix|Virgo|13 02 11|10 57 33|2.83
+Deneb Algedi|Capricornio|21 47 02|-16 07 38|2.85
+Alcíone|Tauro (Pléyades)|3 47 29|24 06 18|2.87
+Cor Caroli|Perros de Caza|12 56 02|38 19 06|2.9
+Algorab|Cuervo|12 29 52|-16 30 56|2.94
+Sadalmelik|Acuario|22 05 47|-0 19 11|2.95
+Albireo|Cisne|19 30 43|27 57 35|3.08
+Megrez|Osa Mayor|12 15 26|57 01 57|3.31
+Thuban|Dragón|14 04 23|64 22 33|3.65`;
+const LINES=`Betelgeuse-Bellatrix Bellatrix-Mintaka Mintaka-Alnilam Alnilam-Alnitak Alnitak-Saiph Saiph-Rigel Rigel-Mintaka Betelgeuse-Alnitak
+Dubhe-Merak Merak-Phecda Phecda-Megrez Megrez-Dubhe Megrez-Alioth Alioth-Mizar Mizar-Alkaid
+Caph-Schedar Schedar-Navi Navi-Ruchbah Ácrux-Gacrux Deneb-Sadr Sadr-Albireo Sadr-Aljanah
+Dschubba-Antares Antares-Sargas Sargas-Shaula Régulo-Algieba Algieba-Zosma Zosma-Denébola Régulo-Denébola
+Cástor-Pólux Pólux-Alhena Markab-Scheat Scheat-Alpheratz Alpheratz-Algenib Algenib-Markab Alpheratz-Mirach Mirach-Almach
+Sirio-Mirzam Sirio-Adhara Adhara-Wezen Aldebarán-Elnath Capella-Menkalinan Vega-Deneb Deneb-Altair Altair-Vega Altair-Tarazed Gienah-Algorab Arturo-Izar Arturo-Muphrid`;
+
+const D=Math.PI/180, $=id=>document.getElementById(id);
+const hms=s=>{const [a,b,c]=s.split(' ').map(Number);return a+b/60+c/3600};
+const dms=s=>{const neg=s.trim().startsWith('-');const [a,b,c]=s.replace('-','').split(' ').map(Number);return (neg?-1:1)*(a+b/60+c/3600)};
+const yrs=(Date.now()-Date.UTC(2000,0,1,12))/31557600000;
+const STARS=RAW.split('\n').map((l,i)=>{const [name,con,ra,dec,mag]=l.split('|');let r=hms(ra)*15,d=dms(dec);
+  // precesión aproximada a la fecha actual
+  const dr=(3.075+1.336*Math.sin(r*D)*Math.tan(d*D))*yrs*15/3600, dd=20.04*Math.cos(r*D)*yrs/3600;
+  return {id:name,name,con,raS:ra,decS:dec,ra:r+dr,dec:d+dd,mag:+mag}});
+const BY=Object.fromEntries(STARS.map(s=>[s.id,s]));
+const SEGS=LINES.split(/\s+/).map(p=>p.split('-')).filter(([a,b])=>BY[a]&&BY[b]);
+
+// ---------- Estado guardado ----------
+const KEY='miEstrella.v1';
+const load=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??f}catch(e){return f}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let mine=load(KEY,[]);
+let cfg=Object.assign({lat:18.9186,lon:-99.2342,src:'Cuernavaca',cal:0,fov:62,lines:true},load(KEY+'.cfg',{}));
+const saveCfg=()=>save(KEY+'.cfg',cfg);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Astronomía ----------
+const jd=t=>t/86400000+2440587.5;
+const lstDeg=t=>{const d=jd(t)-2451545;return ((280.46061837+360.98564736629*d+cfg.lon)%360+360)%360};
+function altaz(ra,dec,t){const H=(lstDeg(t)-ra)*D,de=dec*D,la=cfg.lat*D;
+  const alt=Math.asin(Math.sin(de)*Math.sin(la)+Math.cos(de)*Math.cos(la)*Math.cos(H));
+  const az=Math.atan2(-Math.sin(H)*Math.cos(de),Math.cos(la)*Math.sin(de)-Math.sin(la)*Math.cos(de)*Math.cos(H));
+  return {alt:alt/D,az:(az/D+360)%360}}
+function sunRaDec(t){const n=jd(t)-2451545,g=(357.528+.9856003*n)*D,L=280.46+.9856474*n,l=(L+1.915*Math.sin(g)+.02*Math.sin(2*g))*D,e=(23.439-4e-7*n)*D;
+  return {ra:(Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))/D+360)%360,dec:Math.asin(Math.sin(e)*Math.sin(l))/D}}
+const sunAlt=t=>{const s=sunRaDec(t);return altaz(s.ra,s.dec,t).alt};
+const vec=(alt,az)=>{const a=alt*D,z=az*D;return [Math.cos(a)*Math.sin(z),Math.cos(a)*Math.cos(z),Math.sin(a)]};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)};
+const hhmm=t=>t.toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'});
+const dirName=az=>['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'][Math.round(az/45)%8];
+
+// Ventana de visibilidad en las próximas 24 h (estrella a más de 15° y cielo oscuro)
+let sunGrid=null,sunGridAt=0;
+function windowFor(s){const now=Date.now();
+  if(!sunGrid||now-sunGridAt>6e5){sunGrid=[];sunGridAt=now;for(let m=0;m<=1440;m+=10)sunGrid.push(sunAlt(now+m*6e4))}
+  let from=null;
+  for(let i=0;i<sunGrid.length;i++){const t=sunGridAt+i*6e5,ok=sunGrid[i]<-8&&altaz(s.ra,s.dec,t).alt>15;
+    if(ok&&from===null)from=t;
+    if(!ok&&from!==null)return {from,to:t,now:from===sunGridAt}}
+  return from!==null?{from,to:sunGridAt+1440*6e4,now:from===sunGridAt}:null}
+function windowText(s){const w=windowFor(s);if(!w)return 'No se ve bien en estas fechas desde aquí';
+  return w.now?`Visible ahora, hasta las ${hhmm(new Date(w.to))}`:`Visible de ${hhmm(new Date(w.from))} a ${hhmm(new Date(w.to))}`}
+function nextRise(s){for(let m=10;m<=1440;m+=5){const t=Date.now()+m*6e4;if(altaz(s.ra,s.dec,t).alt>5)return new Date(t)}return null}
+
+// ---------- Vista y sensores ----------
+const cv=$('sky'),cx=cv.getContext('2d'),cam=$('cam');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
+addEventListener('resize',resize);resize();
+let view={az:180,alt:35}, mode='drag', basis=null, target=null, lastSensor=0, iosOff=null;
+
+function dragBasis(){const d=vec(Math.max(-89,Math.min(89,view.alt)),view.az),r=norm(cross(d,[0,0,1])),u=cross(r,d);return {x:r,y:u,z:d.map(v=>-v)}}
+function sensorBasis(a,b,g){a*=D;b*=D;g*=D;const cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+  return {x:[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],y:[-cB*sA,cA*cB,sB],z:[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG]}}
+function smooth(nb){if(!basis){basis=nb;return}const k=.25;
+  let z=norm(basis.z.map((v,i)=>v+(nb.z[i]-v)*k)),y=basis.y.map((v,i)=>v+(nb.y[i]-v)*k);
+  y=norm(y.map((v,i)=>v-dot(y,z)*z[i]));basis={x:cross(y,z),y,z}}
+function onOri(e,abs){
+  if(e.alpha==null)return;let a=e.alpha;
+  if(e.webkitCompassHeading!=null){ // iOS: alinear alpha con el norte
+    const want=360-e.webkitCompassHeading,off=((want-a)%360+540)%360-180;
+    iosOff=iosOff==null?off:iosOff+(((off-iosOff)+540)%360-180)*.05;a+=iosOff}
+  else if(!abs&&!e.absolute)return;
+  a-=cfg.cal;
+  let nb=sensorBasis(a,e.beta,e.gamma);
+  const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*D;
+  if(ang){const c=Math.cos(ang),s=Math.sin(ang);nb={x:nb.x.map((v,i)=>v*c+nb.y[i]*s),y:nb.y.map((v,i)=>-nb.x[i]*s+v*c),z:nb.z}}
+  smooth(nb);lastSensor=Date.now();if(mode!=='sensor'){mode='sensor';hud()}}
+addEventListener('deviceorientationabsolute',e=>onOri(e,true));
+addEventListener('deviceorientation',e=>{if('ondeviceorientationabsolute' in window&&!e.webkitCompassHeading)return;onOri(e,false)});
+
+async function startSensors(){
+  $('hNote').textContent='Activando…';
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});cam.srcObject=st;cam.style.display='block'}catch(e){}
+  setTimeout(()=>{if(Date.now()-lastSensor>1500){mode='drag';$('hNote').textContent='Este navegador no dejó usar la brújula. Mueve el cielo con el dedo; la flecha te sigue guiando.';hud()}},1800);
+  $('hStartRow').classList.add('hid')}
+function stopCam(){const s=cam.srcObject;if(s)s.getTracks().forEach(t=>t.stop());cam.srcObject=null;cam.style.display='none'}
+
+// arrastrar el cielo con el dedo
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(mode==='sensor')return;drag={x:e.clientX,y:e.clientY};anim=null;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const k=cfg.fov/H;view.az=(view.az-(e.clientX-drag.x)*k+360)%360;view.alt=Math.max(-30,Math.min(89,view.alt+(e.clientY-drag.y)*k));drag={x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+let anim=null;
+function flyTo(alt,az){anim={alt:Math.max(alt-cfg.fov*.22,-10),az}} // deja la estrella arriba, fuera del panel
+
+// ---------- Dibujo ----------
+let pos=[],posAt=0;
+function computePos(){const t=Date.now();pos=STARS.map(s=>{const p=altaz(s.ra,s.dec,t);return {s,...p,v:vec(p.alt,p.az)}});posAt=t}
+function project(v,B,f){const vx=dot(v,B.x),vy=dot(v,B.y),vz=dot(v,B.z);return {x:W/2+f*vx/-vz,y:H/2-f*vy/-vz,front:vz<0,vx,vy,vz}}
+const mineIds=()=>new Set(mine.map(m=>m.star));
+function frame(){
+  requestAnimationFrame(frame);
+  if(Date.now()-posAt>2000)computePos();
+  if(mode==='sensor'&&Date.now()-lastSensor>3000){mode='drag';hud()}
+  if(anim&&mode==='drag'){const dz=((anim.az-view.az)+540)%360-180,da=anim.alt-view.alt;view.az=(view.az+dz*.08+360)%360;view.alt+=da*.08;if(Math.abs(dz)<.2&&Math.abs(da)<.2)anim=null}
+  const B=mode==='sensor'&&basis?basis:dragBasis(),f=(H/2)/Math.tan(cfg.fov/2*D);
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  if(cam.style.display==='block'){cx.clearRect(0,0,W,H);cx.fillStyle='rgba(4,7,22,.35)';cx.fillRect(0,0,W,H)}
+  else{const gr=cx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#03061a');gr.addColorStop(1,'#0d1640');cx.fillStyle=gr;cx.fillRect(0,0,W,H)}
+  // horizonte y puntos cardinales
+  cx.lineWidth=1.5;cx.strokeStyle='rgba(143,180,255,.55)';cx.beginPath();let pen=false;
+  for(let az=0;az<=360;az+=3){const p=project(vec(0,az),B,f);if(p.front&&Math.abs(p.x)<W*4){pen?cx.lineTo(p.x,p.y):cx.moveTo(p.x,p.y);pen=true}else pen=false}cx.stroke();
+  cx.font='600 15px Outfit,sans-serif';cx.textAlign='center';
+  ['N','NE','E','SE','S','SO','O','NO'].forEach((n,i)=>{const p=project(vec(0,i*45),B,f);if(p.front&&p.x>-20&&p.x<W+20){cx.fillStyle=n==='N'?'#ff9a9a':'#bcd0ff';cx.fillText(n,p.x,p.y+20)}});
+  // líneas de constelaciones
+  const P={};pos.forEach(o=>P[o.s.id]=project(o.v,B,f));
+  if(cfg.lines){cx.strokeStyle='rgba(160,185,255,.28)';cx.lineWidth=1;cx.beginPath();
+    SEGS.forEach(([a,b])=>{const p=P[a],q=P[b];if(p.front&&q.front){cx.moveTo(p.x,p.y);cx.lineTo(q.x,q.y)}});cx.stroke()}
+  // estrellas
+  const ids=mineIds(),tnow=performance.now();
+  pos.forEach(o=>{const p=P[o.s.id];if(!p.front||p.x<-40||p.x>W+40||p.y<-40||p.y>H+40)return;
+    const r=Math.max(1.3,4.6-o.s.mag*1.15),below=o.alt<0;cx.globalAlpha=below?.35:1;
+    cx.fillStyle='#fff';cx.shadowColor='#cfe0ff';cx.shadowBlur=r*3;cx.beginPath();cx.arc(p.x,p.y,r,0,7);cx.fill();cx.shadowBlur=0;
+    const m=mine.find(x=>x.star===o.s.id);
+    if(m){cx.strokeStyle='#ff7eb0';cx.lineWidth=2;cx.beginPath();cx.arc(p.x,p.y,r+7,0,7);cx.stroke();cx.fillStyle='#ffc2da';cx.font='italic 600 20px "Cormorant Garamond",serif';cx.fillText(m.name,p.x,p.y-r-14)}
+    else if(o.s.mag<1.7||target&&target.star===o.s.id){cx.fillStyle='rgba(220,228,255,.8)';cx.font='13px Outfit,sans-serif';cx.fillText(o.s.name,p.x,p.y+r+15)}
+    cx.globalAlpha=1});
+  if(target)drawGuide(P[target.star],B,f,tnow);
+}
+function drawGuide(p,B,f,tnow){
+  const o=pos.find(x=>x.s.id===target.star);if(!o)return;
+  const on=p.front&&p.x>30&&p.x<W-30&&p.y>110&&p.y<H-130;
+  const ctr=Math.hypot(p.x-W/2,p.y-H/2)<Math.min(W,H)*.12&&p.front;
+  if(on){const k=(Math.sin(tnow/300)+1)/2;cx.strokeStyle=`rgba(255,126,176,${.5+k*.5})`;cx.lineWidth=3;cx.beginPath();cx.arc(p.x,p.y,18+k*10,0,7);cx.stroke()}
+  if(!huntOpen)return;
+  // retícula central
+  cx.strokeStyle='rgba(255,255,255,.6)';cx.lineWidth=1.5;cx.beginPath();cx.arc(W/2,H/2,Math.min(W,H)*.12,0,7);cx.stroke();
+  if(!on){let dx=p.vx,dy=-p.vy;if(!p.front&&Math.hypot(dx,dy)<.05)dx=1;const a=Math.atan2(dy,dx),R=Math.min(W,H)*.3;
+    const ax=W/2+Math.cos(a)*R,ay=H/2+Math.sin(a)*R;cx.save();cx.translate(ax,ay);cx.rotate(a);cx.fillStyle='#ff7eb0';cx.shadowColor='#ff7eb0';cx.shadowBlur=16;
+    cx.beginPath();cx.moveTo(34,0);cx.lineTo(-14,-24);cx.lineTo(-4,0);cx.lineTo(-14,24);cx.closePath();cx.fill();cx.restore()}
+  tip(o,ctr)}
+let lastTip='',buzzed=false;
+function tip(o,ctr){
+  let t,sub='';
+  const B=mode==='sensor'&&basis?basis:dragBasis(),d=B.z.map(v=>-v);
+  const vAz=(Math.atan2(d[0],d[1])/D+360)%360,vAlt=Math.asin(Math.max(-1,Math.min(1,d[2])))/D;
+  if(o.alt<0){const r=nextRise(o.s);t='Ahora está bajo el horizonte';sub=r?`Sale por el ${dirName(o.az)} cerca de las ${hhmm(r)}`:'No sale en las próximas horas'}
+  else if(ctr){t='<span id="found">¡Ahí está tu estrella!</span>';sub=`${o.s.name}, a ${Math.round(o.alt)}° de altura hacia el ${dirName(o.az)}`;if(!buzzed&&navigator.vibrate){try{navigator.vibrate(120)}catch(e){}}buzzed=true}
+  else{buzzed=false;const dz=((o.az-vAz)+540)%360-180,da=o.alt-vAlt,parts=[];
+    if(Math.abs(dz)>4)parts.push(`gira a la ${dz>0?'derecha':'izquierda'} ${Math.round(Math.abs(dz))}°`);
+    if(Math.abs(da)>4)parts.push(`${da>0?'sube':'baja'} ${Math.round(Math.abs(da))}°`);
+    t=parts.length?parts.join(' y '):'Ya casi…';t=t[0].toUpperCase()+t.slice(1);
+    sub=`Está hacia el ${dirName(o.az)}, a ${Math.round(o.alt)}° sobre el horizonte`}
+  if(sunAlt(Date.now())>-6)sub+=' · Aún hay luz de día: se verá cuando oscurezca';
+  const h=t+'|'+sub;if(h!==lastTip){lastTip=h;$('hTip').innerHTML=t;$('hSub').textContent=sub}}
+
+// ---------- Pantallas ----------
+const sheets=['sHome','sPick','sForm','sCert','sSet'];
+let huntOpen=false,cur=null,pickStar=null,editing=null,filter='tonight';
+function show(id){sheets.forEach(s=>$(s).classList.toggle('hid',s!==id));$('top').classList.toggle('hid',huntOpen)}
+function renderHome(){
+  $('homeIntro').classList.toggle('hid',mine.length>0);
+  $('myList').innerHTML=mine.map((m,i)=>{const s=BY[m.star];return `<li><button data-i="${i}"><i class="dot mine"></i><div><b>${esc(m.name)}</b><span>${esc(s.name)} · ${esc(s.con)} · ${esc(windowText(s))}</span></div></button></li>`}).join('');
+  $('bAdd').textContent=mine.length?'Nombrar otra estrella':'Nombrar una estrella'}
+$('myList').onclick=e=>{const b=e.target.closest('button');if(b)openCert(+b.dataset.i)};
+function brillo(m){return m<.5?'Muy brillante':m<1.5?'Brillante':m<2.3?'Fácil de ver':'Visible con cielo oscuro'}
+function renderPick(){
+  const q=$('q').value.trim().toLowerCase(),ids=mineIds();
+  let list=STARS.map(s=>({s,w:windowFor(s)})).filter(o=>!q||(o.s.name+' '+o.s.con).toLowerCase().includes(q));
+  if(filter==='tonight')list=list.filter(o=>o.w);
+  list.sort((a,b)=>(!!b.w-!!a.w)||a.s.mag-b.s.mag);
+  $('pickList').innerHTML=list.map(o=>`<li><button data-id="${esc(o.s.id)}"><i class="dot ${ids.has(o.s.id)?'mine':o.w?'':'off'}"></i><div><b>${esc(o.s.name)}</b><span>${esc(o.s.con)} · ${brillo(o.s.mag)} · ${esc(windowText(o.s))}${ids.has(o.s.id)?' · ya tiene nombre':''}</span></div></button></li>`).join('')||'<li class="dim">Sin resultados.</li>'}
+$('pickList').onclick=e=>{const b=e.target.closest('button');if(!b)return;pickStar=BY[b.dataset.id];editing=null;openForm()};
+$('pickList').addEventListener('pointerover',e=>{const b=e.target.closest('button');if(b)lookAt(b.dataset.id)});
+function lookAt(id){const o=pos.find(x=>x.s.id===id);if(o)flyTo(o.alt,o.az)}
+function openForm(){const m=editing!=null?mine[editing]:null;const s=m?BY[m.star]:pickStar;
+  $('formTitle').textContent=m?'Editar estrella':'Ponle nombre';
+  $('formStar').textContent=`Estrella real: ${s.name}, en ${s.con}. ${windowText(s)}`;
+  $('fName').value=m?m.name:'';$('fMsg').value=m?m.msg:'';$('fDate').value=m?m.date:'';
+  lookAt(s.id);show('sForm');setTimeout(()=>$('fName').focus(),50)}
+$('bSave').onclick=()=>{const name=$('fName').value.trim();if(!name){$('fName').focus();return}
+  const data={name,msg:$('fMsg').value.trim(),date:$('fDate').value};
+  if(editing!=null)Object.assign(mine[editing],data);else mine.push({star:pickStar.id,created:new Date().toISOString(),...data});
+  save(KEY,mine);openCert(editing!=null?editing:mine.length-1)};
+function openCert(i){cur=i;const m=mine[i],s=BY[m.star];
+  $('cName').textContent=m.name;$('cReal').textContent=`Estrella real: ${s.name} · constelación ${s.con}`;
+  $('cMsg').textContent=m.msg;$('cMsg').classList.toggle('hid',!m.msg);
+  const ds=m.date?new Date(m.date+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}):'';
+  const facts=[['Ascensión recta',s.raS.replace(/(\d+) (\d+) (\d+)/,'$1h $2m $3s')],['Declinación',s.decS.replace(/(-?\d+) (\d+) (\d+)/,'$1° $2′ $3″')],['Brillo',`Magnitud ${s.mag} · ${brillo(s.mag)}`],['Cuándo verla',windowText(s)]];
+  if(ds)facts.push(['Fecha especial',ds]);
+  $('cFacts').innerHTML=facts.map(([a,b])=>`<div><b>${a}</b>${esc(b)}</div>`).join('');
+  target=m;lookAt(s.id);renderHome();show('sCert')}
+function openHunt(){huntOpen=true;sheets.forEach(s=>$(s).classList.add('hid'));$('top').classList.add('hid');$('hunt').classList.remove('hid');
+  $('hName').textContent=target.name;$('hStartRow').classList.remove('hid');$('hNote').textContent='Sostén el celular en vertical, con la pantalla hacia ti, y sigue la flecha.';lastTip='';
+  const o=pos.find(x=>x.s.id===target.star);if(o&&o.alt>0){view.az=(o.az+150)%360;view.alt=20}}
+function closeHunt(){huntOpen=false;stopCam();mode='drag';$('hunt').classList.add('hid');$('top').classList.remove('hid');openCert(cur)}
+function hud(){}
+
+// diálogo propio (alert/confirm no funcionan en todos lados)
+let dlgCb=null;
+function ask(txt,cb,copy){$('dlgTxt').textContent=txt;$('copyBox').classList.toggle('hid',!copy);$('copyBox').value=copy||'';$('dlgNo').classList.toggle('hid',!cb);dlgCb=cb;$('dlg').classList.remove('hid')}
+$('dlgOk').onclick=()=>{$('dlg').classList.add('hid');dlgCb&&dlgCb()};$('dlgNo').onclick=()=>$('dlg').classList.add('hid');
+
+// compartir: enlace con las estrellas dentro
+function shareLink(list){const data=list.map(m=>({s:m.star,n:m.name,m:m.msg,d:m.date}));
+  return location.href.split('#')[0]+'#regalo='+encodeURIComponent(JSON.stringify(data))}
+$('bShare').onclick=async()=>{const url=shareLink([mine[cur]]);
+  try{await navigator.clipboard.writeText(url);ask('Enlace copiado. Envíalo por WhatsApp: al abrirlo, la otra persona podrá guardar y buscar la estrella en su celular.',null,url)}
+  catch(e){ask('Copia este enlace y envíalo:',null,url)}};
+let giftData=null;
+try{const h=location.hash;if(h.startsWith('#regalo=')){giftData=JSON.parse(decodeURIComponent(h.slice(8))).filter(g=>BY[g.s]);
+  if(giftData.length){$('gift').classList.remove('hid');$('giftTxt').textContent=giftData.map(g=>`“${g.n}” (${BY[g.s].name})`).join(', ')}}}catch(e){}
+$('bGiftOk').onclick=()=>{giftData.forEach(g=>{if(!mine.some(m=>m.star===g.s&&m.name===g.n))mine.push({star:g.s,name:g.n,msg:g.m||'',date:g.d||'',created:new Date().toISOString()})});save(KEY,mine);$('gift').classList.add('hid');history.replaceState(null,'',location.href.split('#')[0]);renderHome();openCert(mine.length-1)};
+$('bGiftNo').onclick=()=>$('gift').classList.add('hid');
+
+// botones
+$('bAdd').onclick=()=>{renderPick();show('sPick')};
+$('bPickBack').onclick=()=>{renderHome();show('sHome')};
+$('q').oninput=renderPick;
+$('cTonight').onclick=()=>{filter='tonight';$('cTonight').classList.add('on');$('cAll').classList.remove('on');renderPick()};
+$('cAll').onclick=()=>{filter='all';$('cAll').classList.add('on');$('cTonight').classList.remove('on');renderPick()};
+$('bFormBack').onclick=()=>{if(editing!=null)openCert(editing);else{renderPick();show('sPick')}};
+$('bCertBack').onclick=()=>{target=null;renderHome();show('sHome')};
+$('bEdit').onclick=()=>{editing=cur;openForm()};
+$('bDel').onclick=()=>ask(`¿Borrar “${mine[cur].name}”? Esto no se puede deshacer.`,()=>{mine.splice(cur,1);save(KEY,mine);target=null;renderHome();show('sHome')});
+$('bFind').onclick=openHunt;$('hClose').onclick=closeHunt;$('bSensors').onclick=startSensors;
+let back='sHome';
+$('bSet').onclick=()=>{back=sheets.find(s=>!$(s).classList.contains('hid'))||'sHome';fillSet();show('sSet')};
+$('bSetOk').onclick=()=>{const la=parseFloat($('lat').value),lo=parseFloat($('lon').value);
+  if(isFinite(la)&&isFinite(lo)&&(Math.abs(la-cfg.lat)>1e-4||Math.abs(lo-cfg.lon)>1e-4)){cfg.lat=la;cfg.lon=lo;cfg.src='manual'}
+  saveCfg();locChanged();show(back==='sSet'?'sHome':back)};
+function fillSet(){$('lat').value=cfg.lat.toFixed(4);$('lon').value=cfg.lon.toFixed(4);$('cal').value=cfg.cal;$('calV').textContent=cfg.cal+'°';$('fov').value=cfg.fov;$('fovV').textContent=cfg.fov+'°';$('lines').checked=cfg.lines;$('setLoc').textContent=whereTxt()}
+$('cal').oninput=e=>{cfg.cal=+e.target.value;$('calV').textContent=cfg.cal+'°';saveCfg()};
+$('fov').oninput=e=>{cfg.fov=+e.target.value;$('fovV').textContent=cfg.fov+'°';saveCfg()};
+$('lines').onchange=e=>{cfg.lines=e.target.checked;saveCfg()};
+$('bCvca').onclick=()=>{cfg.lat=18.9186;cfg.lon=-99.2342;cfg.src='Cuernavaca';saveCfg();fillSet();locChanged()};
+$('bGps').onclick=()=>gps(true);
+
+// ubicación
+function whereTxt(){return (cfg.src==='gps'?'Tu ubicación (GPS)':cfg.src==='manual'?'Ubicación manual':'Cuernavaca, Morelos')+` · ${cfg.lat.toFixed(2)}°, ${cfg.lon.toFixed(2)}°`}
+function locChanged(){sunGrid=null;computePos();$('where').textContent=whereTxt();renderHome();if(!$('sSet').classList.contains('hid'))fillSet()}
+function gps(manual){if(!navigator.geolocation){if(manual)ask('Este navegador no da acceso al GPS. Se usa Cuernavaca.');return}
+  navigator.geolocation.getCurrentPosition(p=>{cfg.lat=p.coords.latitude;cfg.lon=p.coords.longitude;cfg.src='gps';saveCfg();locChanged()},
+    ()=>{if(manual)ask('No se pudo leer el GPS (permiso negado o no disponible aquí). Se sigue usando '+(cfg.src==='gps'?'la última ubicación':'Cuernavaca')+'.')},{enableHighAccuracy:false,timeout:10000,maximumAge:6e5})}
+
+// inicio
+computePos();locChanged();gps(false);
+if(mine.length){const o=pos.find(x=>x.s.id===mine[0].star);if(o&&o.alt>0){view.az=o.az;view.alt=Math.max(15,o.alt)}}
+show('sHome');renderHome();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
